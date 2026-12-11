@@ -1,0 +1,1 @@
+"""Authorized face recognition implementations."""

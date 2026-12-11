@@ -1,0 +1,36 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Local state, databases and generated media
+data/
+*.sqlite
+*.sqlite3
+*.db
+models/
+processed/
+Video/*.mp4
+Video/*.mov
+Video/*.avi
+Video/*.mkv
+
+# Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
