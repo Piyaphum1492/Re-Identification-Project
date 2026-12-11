@@ -1,17 +1,18 @@
 # Smart Vision AI
 
-Privacy-conscious video analytics foundation for authorized video and image data. The project is being developed in phases; current scope is the FastAPI service foundation, SQLite connectivity, and API health checks.
+Privacy-conscious video analytics for authorized video data. Phase 1 established the FastAPI service foundation; Phase 2 adds person detection and within-video tracking with YOLO and ByteTrack.
 
-## Phase 1 status
+## Current capabilities
 
 - FastAPI application with versioned `/api/v1` routes
 - SQLite database engine and request-scoped SQLAlchemy sessions
 - Database-backed health endpoint at `/api/v1/health`
 - Structured application logging and environment-based settings
 - Tests for service and database health
-- Detection, tracking, Re-ID, face, and frontend packages scaffolded for later phases
+- Person detection and within-video track IDs for local video files
+- Annotated MP4 output, per-detection CSV, and JSON processing summary
 
-No person detection, tracking, Re-ID, face recognition, or frontend features are claimed as implemented yet.
+Long-term person Re-ID across lost tracks, separate videos, or cameras is not implemented yet. A ByteTrack ID can change after a track is lost.
 
 The earlier single-file Streamlit prototype is preserved under [`legacy/`](legacy/); it is separate from the new API and is not part of the Phase 1 verification.
 
@@ -33,6 +34,17 @@ If the Python launcher reports that no interpreter is installed, create the envi
 ```
 
 Copy `.env.example` to `.env` if you want to override local settings. Keep `.env`, the SQLite database, uploaded video, processed media, and model weights out of version control.
+
+## Process a video (Phase 2)
+
+Install dependencies and run the sample video:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\.venv\Scripts\python.exe scripts\process_video.py --input Video\mix.mp4
+```
+
+The first run downloads the pretrained YOLO26n model. The script selects CUDA when available and otherwise uses CPU. It writes `processed/mix_tracked.mp4`, `processed/mix_detections.csv`, and `processed/mix_summary.json`. See [`scripts/README.md`](scripts/README.md) for options and output details.
 
 ## Run the API
 

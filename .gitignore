@@ -18,6 +18,8 @@ data/
 *.sqlite3
 *.db
 models/
+weights/
+*.pt
 processed/
 Video/*.mp4
 Video/*.mov
