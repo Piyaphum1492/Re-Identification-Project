@@ -12,6 +12,7 @@ Privacy-conscious video analytics for authorized video data. Phase 1 established
 - Person detection and within-video track IDs for local video files
 - Appearance-based person ID matching when a track disappears and later returns
 - Annotated MP4 output, per-detection CSV, and JSON processing summary
+- Local candidate-pair review page and annotation metrics utility
 
 Re-ID uses a similarity threshold and rejects ambiguous matches. IDs and appearance embeddings remain in memory for one video run; they are not yet persisted across videos or program restarts. Similarity matching can still make mistakes and needs evaluation against labeled examples.
 
@@ -46,6 +47,8 @@ Install dependencies and run the sample video:
 ```
 
 The first run downloads the YOLO26n detector and pretrained OSNet appearance model. The script selects CUDA when PyTorch reports support and otherwise uses CPU. It writes `processed/mix_reidentified.mp4`, `processed/mix_reidentified_detections.csv`, and `processed/mix_reidentified_summary.json`. See [`scripts/README.md`](scripts/README.md) for matching thresholds, options, and limitations.
+
+To manually review the proposed identity pairs, build the local review page with `scripts/review_reid_candidates.py`. It creates person crops and an annotation UI under `processed/reid_review/`; use `scripts/evaluate_reid_annotations.py` to score downloaded labels. Review data is local and ignored by Git.
 
 ## Run the API
 

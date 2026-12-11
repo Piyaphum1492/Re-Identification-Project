@@ -25,4 +25,28 @@ Useful options:
 
 The detection CSV separates `local_track_id` (ByteTrack) from `person_id` (appearance-matched ID) and records the identity event, best `candidate_person_id`, and similarity score. Rejected candidates remain visible for manual review. IDs are scoped to a single video run. Process only video that you are authorized to use.
 
+## Review candidate pairs and evaluate labels
+
+Build a private, local review page from the video and Phase 3 outputs:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\review_reid_candidates.py `
+  --video Video\mix.mp4 `
+  --detections processed\mix_reidentified_detections.csv `
+  --summary processed\mix_reidentified_summary.json
+Invoke-Item processed\reid_review\index.html
+```
+
+For each pair, compare the gallery crop with the returning-track crop and choose **same person**, **different people**, or **unsure**. Add a note if useful, then download `reid_annotations.json`. The page runs locally and uses crops in `processed/reid_review`; do not commit the generated crops or annotations unless they are approved for sharing.
+
+Score the reviewed pairs against the current threshold and inspect the exploratory threshold sweep:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_reid_annotations.py `
+  --annotations "$env:USERPROFILE\Downloads\reid_annotations.json" `
+  --output processed\reid_review\metrics.json
+```
+
+The report excludes unsure/unlabeled pairs from binary metrics. It evaluates only surfaced candidates; it does not measure people the system failed to propose or full-video IDF1/HOTA. Keep a separate held-out set before changing thresholds, especially when the labeled set is small.
+
 The appearance encoder is OSNet trained on MSMT17 and loaded through the [Roboflow re-ID library](https://github.com/roboflow/re-ID); its pretrained checkpoint is published by [Kaiyang Zhou](https://huggingface.co/kaiyangzhou/osnet). Confirm each model/library license and evaluate on authorized, labeled examples before adapting this demo for deployment.
