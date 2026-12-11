@@ -131,3 +131,17 @@ After evaluating the downloaded `reid_annotations.json` files for the clips, agg
 
 The default inputs are the mix, normal, suspicious, and video candidate-review reports. The combined report remains local at `processed/multivideo_candidate_metrics.json` and is exploratory; it is not a substitute for a held-out full-video run.
 
+For an offline experiment that compares the current first-crop similarity against several multi-frame tracklet aggregation methods, run the scorer for each clip using its reviewed candidate file, then aggregate with leave-one-video-out checks:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_tracklet_aggregation.py `
+  --video Video\normal.mp4 `
+  --detections processed\normal_reidentified_detections.csv `
+  --summary processed\normal_reidentified_summary.json `
+  --annotations "$env:USERPROFILE\Downloads\reid_annotations (2).json" `
+  --output processed\normal_reid_review\tracklet_aggregation.json
+.\.venv\Scripts\python.exe scripts\aggregate_tracklet_aggregation.py
+```
+
+Repeat the scorer for the other clips using their matching annotation and output paths. The aggregated tracklet experiment uses full tracklets, including future frames, so it is an offline diagnostic. Do not treat its best threshold as an online setting until the streaming matcher is implemented and validated on held-out videos.
+
