@@ -48,7 +48,7 @@ Install dependencies and run the sample video:
 
 The first run downloads the YOLO26n detector and pretrained OSNet appearance model. The script selects CUDA when PyTorch reports support and otherwise uses CPU. It writes `processed/mix_reidentified.mp4`, `processed/mix_reidentified_detections.csv`, and `processed/mix_reidentified_summary.json`. See [`scripts/README.md`](scripts/README.md) for matching thresholds, options, and limitations.
 
-To manually review the proposed identity pairs, build the local review page with `scripts/review_reid_candidates.py`. It creates person crops and an annotation UI under `processed/reid_review/`; use `scripts/evaluate_reid_annotations.py` to score downloaded labels. Review data is local and ignored by Git.
+To manually review proposed identity pairs, use `scripts/review_reid_candidates.py`; to label every track across the video, use `scripts/annotate_video_tracks.py`. Both pages create local person crops under `processed/`. Evaluate pair annotations with `scripts/evaluate_reid_annotations.py` and full track labels with `scripts/evaluate_track_annotations.py`. Review data is local and ignored by Git.
 
 ## Run the API
 

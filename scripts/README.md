@@ -49,4 +49,28 @@ Score the reviewed pairs against the current threshold and inspect the explorato
 
 The report excludes unsure/unlabeled pairs from binary metrics. It evaluates only surfaced candidates; it does not measure people the system failed to propose or full-video IDF1/HOTA. Keep a separate held-out set before changing thresholds, especially when the labeled set is small.
 
+## Label full-video track identities
+
+Candidate pairs cover only proposed matches. To measure ID fragmentation and false merges across all detected tracks, generate a second review page with three crops per local track:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\annotate_video_tracks.py `
+  --video Video\mix.mp4 `
+  --detections processed\mix_reidentified_detections.csv `
+  --summary processed\mix_reidentified_summary.json `
+  --pair-annotations "$env:USERPROFILE\Downloads\reid_annotations.json"
+Invoke-Item processed\reid_track_review\index.html
+```
+
+Give every visually confirmed person the same ground-truth label (for example `P01`) across all their local tracks. Confirm the suggested groups from the pair review; mark tracks `unsure` if the crops are not enough. Export `reid_track_annotations.json`, then evaluate the complete track grouping:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_track_annotations.py `
+  --annotations "$env:USERPROFILE\Downloads\reid_track_annotations.json" `
+  --detections processed\mix_reidentified_detections.csv `
+  --output processed\reid_track_review\metrics.json
+```
+
+The report includes pairwise identity precision/recall, false-merge IDs, ground-truth identity fragmentation, and sequential ID switches. These are track-level metrics, not official frame-level IDF1/HOTA, because this tool does not annotate ground-truth bounding boxes on every frame.
+
 The appearance encoder is OSNet trained on MSMT17 and loaded through the [Roboflow re-ID library](https://github.com/roboflow/re-ID); its pretrained checkpoint is published by [Kaiyang Zhou](https://huggingface.co/kaiyangzhou/osnet). Confirm each model/library license and evaluate on authorized, labeled examples before adapting this demo for deployment.
