@@ -38,6 +38,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ambiguity-margin", type=float, default=0.04, help="Required score gap over the second-best identity.")
     parser.add_argument("--reid-inactive-seconds", type=float, default=2.0, help="Only match identities absent for at least this long.")
     parser.add_argument("--reid-min-confidence", type=float, default=0.50, help="Minimum detection confidence for appearance samples.")
+    parser.add_argument("--reid-tracklet-aggregation", action="store_true",
+                        help="Accumulate multiple crops and retry a rejected track match before finalizing IDs.")
     parser.add_argument("--disable-reid", action="store_true", help="Run Phase 2 tracking only.")
     return parser.parse_args()
 
@@ -60,6 +62,68 @@ def color_for_track(track_id: int) -> tuple[int, int, int]:
         70 + (track_id * 113) % 170,
         70 + (track_id * 151) % 170,
     )
+
+
+def finalize_tracklet_outputs(
+    input_path: Path,
+    output_path: Path,
+    csv_path: Path,
+    local_to_person: dict[int, int],
+    reidentified_local_ids: set[int],
+    fps: float,
+    width: int,
+    height: int,
+) -> None:
+    """Rewrite IDs consistently after delayed tracklet matches are resolved."""
+    import cv2
+
+    rows_by_frame: dict[int, list[dict[str, str]]] = defaultdict(list)
+    temporary_csv = csv_path.with_name(f"{csv_path.stem}_finalizing.csv")
+    with csv_path.open("r", newline="", encoding="utf-8-sig") as source:
+        reader = csv.DictReader(source)
+        with temporary_csv.open("w", newline="", encoding="utf-8") as target:
+            writer = csv.DictWriter(target, fieldnames=reader.fieldnames)
+            writer.writeheader()
+            for row in reader:
+                local_id = int(row["local_track_id"])
+                if local_id in local_to_person:
+                    row["person_id"] = str(local_to_person[local_id])
+                frame_index = int(row["frame"])
+                rows_by_frame[frame_index].append(row)
+                writer.writerow(row)
+    temporary_csv.replace(csv_path)
+
+    temporary_video = output_path.with_name(f"{output_path.stem}_finalizing.mp4")
+    if temporary_video.exists():
+        temporary_video.unlink()
+    capture = cv2.VideoCapture(str(input_path))
+    writer = cv2.VideoWriter(temporary_video.as_posix(), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
+    if not capture.isOpened() or not writer.isOpened():
+        capture.release()
+        writer.release()
+        raise RuntimeError("Could not reopen video to render final, consistent tracklet IDs")
+    try:
+        frame_index = 0
+        while True:
+            ok, frame = capture.read()
+            if not ok:
+                break
+            for row in rows_by_frame.get(frame_index, []):
+                local_id = int(row["local_track_id"])
+                person_id = int(row["person_id"])
+                x1, y1, x2, y2 = (int(row[key]) for key in ("x1", "y1", "x2", "y2"))
+                color = color_for_track(person_id)
+                cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+                marker = "  RE-ID" if local_id in reidentified_local_ids else ""
+                label = f"Person {person_id}{marker}  {float(row['confidence']):.2f}"
+                cv2.putText(frame, label, (x1, max(22, y1 - 8)), cv2.FONT_HERSHEY_SIMPLEX,
+                            0.6, color, 2, cv2.LINE_AA)
+            writer.write(frame)
+            frame_index += 1
+    finally:
+        capture.release()
+        writer.release()
+    temporary_video.replace(output_path)
 
 
 def process_video(args: argparse.Namespace) -> tuple[Path, Path, Path]:
@@ -131,6 +195,7 @@ def process_video(args: argparse.Namespace) -> tuple[Path, Path, Path]:
             ambiguity_margin=args.ambiguity_margin,
             inactive_frames=round(args.reid_inactive_seconds * fps),
             min_detection_confidence=args.reid_min_confidence,
+            aggregate_tracklets=args.reid_tracklet_aggregation,
         )
     tracks: dict[int, dict[str, Any]] = defaultdict(
         lambda: {"detections": 0, "first_frame": None, "last_frame": None, "max_confidence": 0.0}
@@ -238,6 +303,13 @@ def process_video(args: argparse.Namespace) -> tuple[Path, Path, Path]:
         capture.release()
         writer.release()
 
+    if reidentifier is not None and args.reid_tracklet_aggregation:
+        local_to_person = dict(reidentifier.local_to_person)
+        finalize_tracklet_outputs(
+            input_path, output_path, csv_path, local_to_person, reidentified_local_ids, fps, width, height
+        )
+        LOGGER.info("Finalized CSV/video with stable tracklet-level person IDs")
+
     elapsed = time.perf_counter() - started
     summary = {
         "input": str(input_path),
@@ -261,6 +333,7 @@ def process_video(args: argparse.Namespace) -> tuple[Path, Path, Path]:
         "reidentification_inactive_frames": reidentifier.inactive_frames if reidentifier is not None else None,
         "reidentification_min_confidence": reidentifier.min_detection_confidence if reidentifier is not None else None,
         "reidentification_min_gallery_samples": reidentifier.min_gallery_samples_for_match if reidentifier is not None else None,
+        "reidentification_tracklet_aggregation": bool(reidentifier and reidentifier.aggregate_tracklets),
         "reidentification_events": reidentifier.reidentification_events if reidentifier is not None else [],
         "id_scope_note": (
             "Person IDs are matched within this video session using appearance embeddings; "
@@ -288,3 +361,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

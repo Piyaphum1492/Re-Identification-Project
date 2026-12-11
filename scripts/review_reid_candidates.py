@@ -30,6 +30,8 @@ def parse_args() -> argparse.Namespace:
         help="Local folder for crops, the review page, and annotation template.",
     )
     parser.add_argument("--max-candidates", type=int, default=0, help="Optional limit; 0 includes every candidate.")
+    parser.add_argument("--event-filter", choices=("all", "reidentified", "new_identity"), default="all",
+                        help="Show only accepted re-identifications or only new-identity candidate comparisons.")
     return parser.parse_args()
 
 
@@ -81,6 +83,10 @@ def read_inputs(args: argparse.Namespace) -> tuple[list[dict[str, Any]], dict[st
             },
         )
         record["query_rows"].append(row)
+        if row["reid_similarity"].strip():
+            if float(row["reid_similarity"]) >= float(record["similarity"]):
+                record["similarity"] = float(row["reid_similarity"])
+                record["identity_event"] = row["identity_event"]
 
     track_to_person = summary.get("local_track_to_person_id", {})
     result: list[dict[str, Any]] = []
@@ -88,14 +94,19 @@ def read_inputs(args: argparse.Namespace) -> tuple[list[dict[str, Any]], dict[st
         local_id = str(record["local_track_id"])
         candidate_id = str(record["candidate_person_id"])
         query_rows = detections_by_local[local_id]
+        query_start = min(int(row["frame"]) for row in query_rows)
         gallery_local_ids = [
-            track_id for track_id, person_id in track_to_person.items() if str(person_id) == candidate_id
+            track_id for track_id, person_id in track_to_person.items()
+            if str(person_id) == candidate_id and str(track_id) != local_id
         ]
-        gallery_rows = [
-            row
+        rows_before_query = {
+            gallery_local_id: [row for row in detections_by_local.get(str(gallery_local_id), [])
+                               if int(row["frame"]) < query_start]
             for gallery_local_id in gallery_local_ids
-            for row in detections_by_local.get(str(gallery_local_id), [])
-        ]
+        }
+        rows_before_query = {tid: items for tid, items in rows_before_query.items() if items}
+        gallery_local_ids = list(rows_before_query)
+        gallery_rows = [row for items in rows_before_query.values() for row in items]
         if not gallery_rows:
             LOGGER.warning("No gallery crops found for candidate person ID %s; skipping track %s", candidate_id, local_id)
             continue
@@ -116,6 +127,8 @@ def read_inputs(args: argparse.Namespace) -> tuple[list[dict[str, Any]], dict[st
         result.append(record)
 
     result.sort(key=lambda item: (item["query_frame"], item["local_track_id"]))
+    if args.event_filter != "all":
+        result = [item for item in result if item["identity_event"] == args.event_filter]
     if args.max_candidates > 0:
         result = result[: args.max_candidates]
     return result, {"video_path": video_path, "detections_path": csv_path, "summary_path": summary_path}

@@ -33,6 +33,7 @@ class AppearanceReIdentifier:
         sample_interval_frames: int = 30,
         max_embeddings_per_person: int = 6,
         min_gallery_samples_for_match: int = 2,
+        aggregate_tracklets: bool = False,
     ) -> None:
         if not 0.0 < similarity_threshold < 1.0:
             raise ValueError("similarity_threshold must be between 0 and 1")
@@ -61,13 +62,15 @@ class AppearanceReIdentifier:
         self.sample_interval_frames = sample_interval_frames
         self.max_embeddings_per_person = max_embeddings_per_person
         self.min_gallery_samples_for_match = min_gallery_samples_for_match
+        self.aggregate_tracklets = aggregate_tracklets
         self.model = ReIDModel.from_pretrained(model_name, device=device)
 
         self.next_person_id = 1
         self.local_to_person: dict[int, int] = {}
         self.records: dict[int, IdentityRecord] = {}
         self.last_sample_frame: dict[int, int] = {}
-        self.reidentification_events: list[dict[str, int | float]] = []
+        self.pending_track_embeddings: dict[int, list[Any]] = {}
+        self.reidentification_events: list[dict[str, int | float | str]] = []
 
     def _embed(self, frame: Any, box: tuple[int, int, int, int], confidence: float) -> Any | None:
         x1, y1, x2, y2 = box
@@ -150,6 +153,34 @@ class AppearanceReIdentifier:
                 if embedding is not None:
                     self._add_embedding(person_id, embedding)
                     self.last_sample_frame[local_track_id] = frame_index
+                    if self.aggregate_tracklets and local_track_id in self.pending_track_embeddings:
+                        pending = self.pending_track_embeddings[local_track_id]
+                        pending.append(embedding)
+                        if len(pending) > self.max_embeddings_per_person:
+                            pending.pop(0)
+                        if len(pending) >= 2:
+                            query = self._np.mean(pending, axis=0)
+                            norm = float(self._np.linalg.norm(query))
+                            if norm > 0:
+                                query = query / norm
+                                candidate_id, similarity, accepted = self._match_dormant_person(query, frame_index)
+                                if accepted and candidate_id is not None and candidate_id != person_id:
+                                    target = self.records[candidate_id]
+                                    for sample in pending:
+                                        self._add_embedding(candidate_id, sample)
+                                    target.last_seen_frame = frame_index
+                                    self.local_to_person[local_track_id] = candidate_id
+                                    del self.pending_track_embeddings[local_track_id]
+                                    if not any(pid == person_id for pid in self.local_to_person.values()):
+                                        self.records.pop(person_id, None)
+                                    self.reidentification_events.append({
+                                        "frame": frame_index,
+                                        "local_track_id": local_track_id,
+                                        "person_id": candidate_id,
+                                        "similarity": round(float(similarity), 5),
+                                        "matching_mode": "multi_frame_tracklet",
+                                    })
+                                    return candidate_id, similarity, "reidentified", candidate_id
             return person_id, None, "tracked", None
 
         embedding = self._embed(frame, box, confidence)
@@ -180,8 +211,11 @@ class AppearanceReIdentifier:
         if embedding is not None:
             self._add_embedding(person_id, embedding)
             self.last_sample_frame[local_track_id] = frame_index
+        if self.aggregate_tracklets and event == "new_identity":
+            self.pending_track_embeddings[local_track_id] = [embedding] if embedding is not None else []
         return person_id, similarity, event, candidate_id
 
     @property
     def identity_count(self) -> int:
         return len(self.records)
+

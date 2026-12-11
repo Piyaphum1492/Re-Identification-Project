@@ -145,3 +145,12 @@ For an offline experiment that compares the current first-crop similarity agains
 
 Repeat the scorer for the other clips using their matching annotation and output paths. The aggregated tracklet experiment uses full tracklets, including future frames, so it is an offline diagnostic. Do not treat its best threshold as an online setting until the streaming matcher is implemented and validated on held-out videos.
 
+An opt-in streaming experiment accumulates multiple appearance samples for a new local track and retries a rejected identity match. It then rewrites the CSV and annotated video with the final consistent ID. Keep the default path as the baseline; compare this mode against reviewed labels before adopting it:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\process_video.py `
+  --input Video\normal.mp4 `
+  --output processed\normal_tracklet_experiment.mp4 `
+  --reid-tracklet-aggregation
+```
+
