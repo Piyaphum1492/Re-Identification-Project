@@ -79,9 +79,12 @@ If a local track changes from one person to another, use the interval review pag
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\annotate_track_intervals.py `
-  --annotations "$env:USERPROFILE\Downloads\reid_track_annotations.json"
+  --annotations "$env:USERPROFILE\Downloads\reid_track_annotations.json" `
+  --interval-annotations "$env:USERPROFILE\Downloads\reid_interval_annotations.json"
 Invoke-Item processed\reid_interval_review\index.html
 ```
+
+The `--interval-annotations` argument is optional. When supplied, the page opens with that review file loaded and filters to pending/uncertain intervals by default. You can also open another JSON from the page using **Open annotation JSON**.
 
 For every interval, set the same GT ID (such as `P01`) for the same real person and mark it labeled. Adjust interval boundaries so every track is covered without gaps or overlaps. Export `reid_interval_annotations.json`, then calculate interval-level identity metrics:
 
