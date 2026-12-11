@@ -1,6 +1,6 @@
 # Smart Vision AI
 
-Privacy-conscious video analytics for authorized video data. Phase 1 established the FastAPI service foundation; Phase 2 adds person detection and within-video tracking with YOLO and ByteTrack.
+Privacy-conscious video analytics for authorized video data. Phase 1 established the FastAPI service foundation; Phase 2 adds person detection/tracking, and Phase 3 adds appearance-based re-identification within one video session.
 
 ## Current capabilities
 
@@ -10,9 +10,10 @@ Privacy-conscious video analytics for authorized video data. Phase 1 established
 - Structured application logging and environment-based settings
 - Tests for service and database health
 - Person detection and within-video track IDs for local video files
+- Appearance-based person ID matching when a track disappears and later returns
 - Annotated MP4 output, per-detection CSV, and JSON processing summary
 
-Long-term person Re-ID across lost tracks, separate videos, or cameras is not implemented yet. A ByteTrack ID can change after a track is lost.
+Re-ID uses a similarity threshold and rejects ambiguous matches. IDs and appearance embeddings remain in memory for one video run; they are not yet persisted across videos or program restarts. Similarity matching can still make mistakes and needs evaluation against labeled examples.
 
 The earlier single-file Streamlit prototype is preserved under [`legacy/`](legacy/); it is separate from the new API and is not part of the Phase 1 verification.
 
@@ -44,7 +45,7 @@ Install dependencies and run the sample video:
 .\.venv\Scripts\python.exe scripts\process_video.py --input Video\mix.mp4
 ```
 
-The first run downloads the pretrained YOLO26n model. The script selects CUDA when available and otherwise uses CPU. It writes `processed/mix_tracked.mp4`, `processed/mix_detections.csv`, and `processed/mix_summary.json`. See [`scripts/README.md`](scripts/README.md) for options and output details.
+The first run downloads the YOLO26n detector and pretrained OSNet appearance model. The script selects CUDA when PyTorch reports support and otherwise uses CPU. It writes `processed/mix_reidentified.mp4`, `processed/mix_reidentified_detections.csv`, and `processed/mix_reidentified_summary.json`. See [`scripts/README.md`](scripts/README.md) for matching thresholds, options, and limitations.
 
 ## Run the API
 
