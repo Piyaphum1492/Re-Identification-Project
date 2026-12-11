@@ -85,6 +85,7 @@ def render_page(runs: list[dict[str, Any]]) -> str:
 body{margin:0;background:#10151e;color:#edf3fa;font:15px/1.5 Segoe UI,sans-serif}main{max-width:1200px;margin:40px auto;padding:0 20px}h1{font-size:25px}.muted{color:#9eafc1}table{width:100%;border-collapse:collapse;background:#192230;border:1px solid #2a394c}th,td{text-align:left;padding:12px;border-bottom:1px solid #2a394c}a{color:#72c7ff}code{background:#0b1118;padding:2px 5px;border-radius:4px}@media(max-width:850px){main{overflow:auto}table{min-width:850px}}
 </style><main><h1>Multi-video Re-ID baseline</h1><p class="muted">Same detector, tracker, OSNet model and threshold for every clip. Review links and annotated videos are local to this project.</p>
 <table><thead><tr><th>Video</th><th>Frames / duration</th><th>Local tracks</th><th>Persistent IDs</th><th>Detections</th><th>Re-ID accepted</th><th>Candidate rejected</th><th>Max rejected similarity</th><th>Review / result</th></tr></thead><tbody>""" + "".join(rows) + """</tbody></table>
+<p><a href="multivideo_candidate_metrics.json">Open aggregated reviewed-pair threshold report</a></p>
 <p class="muted">A rejected candidate is a review prompt, not proof of a wrong identity. Do not lower the similarity threshold without reviewed labels. This dashboard does not claim IDF1/HOTA or ground-truth accuracy.</p></main></html>"""
 
 

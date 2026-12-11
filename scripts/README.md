@@ -123,3 +123,11 @@ Invoke-Item processed\index.html
 
 The baseline dashboard reports inference diagnostics (track counts, accepted re-ID events, and rejected candidate similarities). It is not an accuracy report: review candidate pairs and assign consistent ground-truth IDs before changing the similarity threshold. Generated videos, crops, reports, and annotations stay local under the ignored `processed/` directory.
 
+After evaluating the downloaded `reid_annotations.json` files for the clips, aggregate their threshold sweeps without uploading the labels:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\aggregate_reid_reviews.py
+```
+
+The default inputs are the mix, normal, suspicious, and video candidate-review reports. The combined report remains local at `processed/multivideo_candidate_metrics.json` and is exploratory; it is not a substitute for a held-out full-video run.
+
