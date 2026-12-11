@@ -1,6 +1,6 @@
 # Scripts
 
-## Phase 2–3: detect, track, and re-identify people in a video
+## Phase 2â€“3: detect, track, and re-identify people in a video
 
 From the repository root in PowerShell, install the project dependencies and process the sample video:
 
@@ -73,4 +73,26 @@ Give every visually confirmed person the same ground-truth label (for example `P
 
 The report includes pairwise identity precision/recall, false-merge IDs, ground-truth identity fragmentation, and sequential ID switches. These are track-level metrics, not official frame-level IDF1/HOTA, because this tool does not annotate ground-truth bounding boxes on every frame.
 
+## Correct ID switches inside a local track
+
+If a local track changes from one person to another, use the interval review page to split it at the first frame of the new person. Notes containing `after frame N` or `à¸«à¸¥à¸±à¸‡ frame N` are used as suggested cut points; review and correct each suggestion using the crops. Existing confirmed whole-track labels remain as a single interval, while split intervals start pending.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\annotate_track_intervals.py `
+  --annotations "$env:USERPROFILE\Downloads\reid_track_annotations.json"
+Invoke-Item processed\reid_interval_review\index.html
+```
+
+For every interval, set the same GT ID (such as `P01`) for the same real person and mark it labeled. Adjust interval boundaries so every track is covered without gaps or overlaps. Export `reid_interval_annotations.json`, then calculate interval-level identity metrics:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_track_intervals.py `
+  --annotations "$env:USERPROFILE\Downloads\reid_interval_annotations.json" `
+  --detections processed\mix_reidentified_detections.csv `
+  --output processed\reid_interval_review\metrics.json
+```
+
+The interval evaluator reports labeled detection coverage, pairwise identity scores, identity fragmentation, sequential switches, and false merges. It still does not calculate official IDF1/HOTA because this project does not have ground-truth boxes for every frame. Generated pages, crops, annotation exports, and reports are local review data; do not commit them without approval.
+
 The appearance encoder is OSNet trained on MSMT17 and loaded through the [Roboflow re-ID library](https://github.com/roboflow/re-ID); its pretrained checkpoint is published by [Kaiyang Zhou](https://huggingface.co/kaiyangzhou/osnet). Confirm each model/library license and evaluate on authorized, labeled examples before adapting this demo for deployment.
+
