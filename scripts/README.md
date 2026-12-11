@@ -99,3 +99,27 @@ The interval evaluator reports labeled detection coverage, pairwise identity sco
 
 The appearance encoder is OSNet trained on MSMT17 and loaded through the [Roboflow re-ID library](https://github.com/roboflow/re-ID); its pretrained checkpoint is published by [Kaiyang Zhou](https://huggingface.co/kaiyangzhou/osnet). Confirm each model/library license and evaluate on authorized, labeled examples before adapting this demo for deployment.
 
+## Run and compare multiple videos
+
+Process each authorized clip with the same baseline settings, then create a local dashboard that links to the annotated videos and per-video candidate/track review pages:
+
+```powershell
+foreach ($name in @('normal', 'suspicious', 'video')) {
+  .\.venv\Scripts\python.exe scripts\process_video.py --input "Video\$name.mp4"
+  .\.venv\Scripts\python.exe scripts\review_reid_candidates.py `
+    --video "Video\$name.mp4" `
+    --detections "processed\${name}_reidentified_detections.csv" `
+    --summary "processed\${name}_reidentified_summary.json" `
+    --output-dir "processed\${name}_reid_review"
+  .\.venv\Scripts\python.exe scripts\annotate_video_tracks.py `
+    --video "Video\$name.mp4" `
+    --detections "processed\${name}_reidentified_detections.csv" `
+    --summary "processed\${name}_reidentified_summary.json" `
+    --output-dir "processed\${name}_track_review"
+}
+.\.venv\Scripts\python.exe scripts\summarize_video_runs.py
+Invoke-Item processed\index.html
+```
+
+The baseline dashboard reports inference diagnostics (track counts, accepted re-ID events, and rejected candidate similarities). It is not an accuracy report: review candidate pairs and assign consistent ground-truth IDs before changing the similarity threshold. Generated videos, crops, reports, and annotations stay local under the ignored `processed/` directory.
+

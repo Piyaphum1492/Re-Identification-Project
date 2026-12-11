@@ -127,8 +127,14 @@ def save_person_crop(
     box: list[int],
     output_path: Path,
 ) -> bool:
-    capture.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
-    ok, frame = capture.read()
+    ok, frame = False, None
+    # Some MP4s cannot seek to the final few frames even though sequential
+    # decoding succeeds. Fall back a few frames so the review page still builds.
+    for offset in range(9):
+        capture.set(cv2.CAP_PROP_POS_FRAMES, max(0, frame_index - offset))
+        ok, frame = capture.read()
+        if ok:
+            break
     if not ok:
         return False
     x1, y1, x2, y2 = box
@@ -164,10 +170,10 @@ figure img {{ display:block;width:100%;height:340px;object-fit:contain;backgroun
 .notes {{ margin-top:10px;width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:#101720;color:var(--text) }} .empty {{ color:var(--muted);padding:50px;text-align:center }}
 @media(max-width:700px) {{ .images {{ grid-template-columns:1fr }} figure img {{ height:300px }} .progress {{ margin-left:0;width:100% }} }}
 </style></head><body>
-<header><h1>Person Re-ID · Candidate Review</h1>
-<div class="sub">ภาพทั้งหมดประมวลผลในเครื่อง · เปรียบเทียบภาพอ้างอิงกับ track ที่กลับมา แล้วติดป้ายกำกับตามหลักฐาน</div>
-<div class="toolbar"><button id="export" class="primary">ดาวน์โหลด annotations JSON</button><button id="clear">ล้างคำตอบใน browser</button><label class="filter"><input id="pending-only" type="checkbox"> แสดงเฉพาะรายการที่ยังไม่ตอบ</label><span class="progress" id="progress"></span></div>
-<div class="meta">Threshold ปัจจุบัน: {safe_threshold} · ป้าย “คนเดียวกัน” หมายถึงเป็นบุคคลเดียวกันจริง ไม่ใช่แค่ชุด/สีคล้าย</div></header>
+<header><h1>Person Re-ID Â· Candidate Review</h1>
+<div class="sub">à¸ à¸²à¸žà¸—à¸±à¹‰à¸‡à¸«à¸¡à¸”à¸›à¸£à¸°à¸¡à¸§à¸¥à¸œà¸¥à¹ƒà¸™à¹€à¸„à¸£à¸·à¹ˆà¸­à¸‡ Â· à¹€à¸›à¸£à¸µà¸¢à¸šà¹€à¸—à¸µà¸¢à¸šà¸ à¸²à¸žà¸­à¹‰à¸²à¸‡à¸­à¸´à¸‡à¸à¸±à¸š track à¸—à¸µà¹ˆà¸à¸¥à¸±à¸šà¸¡à¸² à¹à¸¥à¹‰à¸§à¸•à¸´à¸”à¸›à¹‰à¸²à¸¢à¸à¸³à¸à¸±à¸šà¸•à¸²à¸¡à¸«à¸¥à¸±à¸à¸à¸²à¸™</div>
+<div class="toolbar"><button id="export" class="primary">à¸”à¸²à¸§à¸™à¹Œà¹‚à¸«à¸¥à¸” annotations JSON</button><button id="clear">à¸¥à¹‰à¸²à¸‡à¸„à¸³à¸•à¸­à¸šà¹ƒà¸™ browser</button><label class="filter"><input id="pending-only" type="checkbox"> à¹à¸ªà¸”à¸‡à¹€à¸‰à¸žà¸²à¸°à¸£à¸²à¸¢à¸à¸²à¸£à¸—à¸µà¹ˆà¸¢à¸±à¸‡à¹„à¸¡à¹ˆà¸•à¸­à¸š</label><span class="progress" id="progress"></span></div>
+<div class="meta">Threshold à¸›à¸±à¸ˆà¸ˆà¸¸à¸šà¸±à¸™: {safe_threshold} Â· à¸›à¹‰à¸²à¸¢ â€œà¸„à¸™à¹€à¸”à¸µà¸¢à¸§à¸à¸±à¸™â€ à¸«à¸¡à¸²à¸¢à¸–à¸¶à¸‡à¹€à¸›à¹‡à¸™à¸šà¸¸à¸„à¸„à¸¥à¹€à¸”à¸µà¸¢à¸§à¸à¸±à¸™à¸ˆà¸£à¸´à¸‡ à¹„à¸¡à¹ˆà¹ƒà¸Šà¹ˆà¹à¸„à¹ˆà¸Šà¸¸à¸”/à¸ªà¸µà¸„à¸¥à¹‰à¸²à¸¢</div></header>
 <main id="cards"></main>
 <script type="application/json" id="candidate-data">{payload}</script>
 <script>
@@ -191,8 +197,8 @@ function render() {{
     if (pendingOnly && answer.label) continue;
     const card=make('section','card');
     const head=make('div','card-head'), left=make('div');
-    left.append(make('div','title',`Track ${{item.local_track_id}} → Candidate person ${{item.candidate_person_id}}`));
-    left.append(make('div','meta',`query frame ${{item.query_frame}} · gallery frame ${{item.gallery_frame}} · gallery tracks ${{item.gallery_local_track_ids.join(', ')}}`));
+    left.append(make('div','title',`Track ${{item.local_track_id}} â†’ Candidate person ${{item.candidate_person_id}}`));
+    left.append(make('div','meta',`query frame ${{item.query_frame}} Â· gallery frame ${{item.gallery_frame}} Â· gallery tracks ${{item.gallery_local_track_ids.join(', ')}}`));
     head.append(left,make('span','score',`cosine ${{item.similarity.toFixed(4)}}`)); card.append(head);
     const images=make('div','images');
     for (const [caption,src] of [['Gallery candidate','gallery'],['Returning track','query']]) {{
@@ -202,20 +208,20 @@ function render() {{
     }}
     card.append(images);
     const labels=make('div','labels');
-    for (const [value,text,cls] of [['same','คนเดียวกัน','label-same'],['different','คนละคน','label-different'],['uncertain','ยังไม่แน่ใจ','label-uncertain']]) {{
+    for (const [value,text,cls] of [['same','à¸„à¸™à¹€à¸”à¸µà¸¢à¸§à¸à¸±à¸™','label-same'],['different','à¸„à¸™à¸¥à¸°à¸„à¸™','label-different'],['uncertain','à¸¢à¸±à¸‡à¹„à¸¡à¹ˆà¹à¸™à¹ˆà¹ƒà¸ˆ','label-uncertain']]) {{
       const btn=make('button',`${{cls}} ${{answer.label===value?'selected':''}}`,text);
       btn.onclick=()=>setLabel(item,value); labels.append(btn);
     }}
     card.append(labels);
-    const note=document.createElement('input'); note.className='notes'; note.placeholder='บันทึกเหตุผลสั้น ๆ (optional)'; note.value=answer.note||'';
+    const note=document.createElement('input'); note.className='notes'; note.placeholder='à¸šà¸±à¸™à¸—à¸¶à¸à¹€à¸«à¸•à¸¸à¸œà¸¥à¸ªà¸±à¹‰à¸™ à¹† (optional)'; note.value=answer.note||'';
     note.onchange=()=>{{saved[key]={{...(saved[key]||{{}}),note:note.value}};try{{localStorage.setItem(storageKey,JSON.stringify(saved));}}catch{{}}}};
     card.append(note); root.append(card);
   }}
-  progress.textContent=`กำกับแล้ว ${{complete}} / ${{candidates.length}} · ${{candidates.length}} candidates`;
-  if (!root.children.length) root.append(make('div','empty','ไม่มีรายการที่ตรงกับตัวกรอง'));
+  progress.textContent=`à¸à¸³à¸à¸±à¸šà¹à¸¥à¹‰à¸§ ${{complete}} / ${{candidates.length}} Â· ${{candidates.length}} candidates`;
+  if (!root.children.length) root.append(make('div','empty','à¹„à¸¡à¹ˆà¸¡à¸µà¸£à¸²à¸¢à¸à¸²à¸£à¸—à¸µà¹ˆà¸•à¸£à¸‡à¸à¸±à¸šà¸•à¸±à¸§à¸à¸£à¸­à¸‡'));
 }}
 document.getElementById('pending-only').onchange=render;
-document.getElementById('clear').onclick=()=>{{if(confirm('ล้างคำตอบที่บันทึกใน browser ของหน้านี้?')){{saved={{}};persist();}}}};
+document.getElementById('clear').onclick=()=>{{if(confirm('à¸¥à¹‰à¸²à¸‡à¸„à¸³à¸•à¸­à¸šà¸—à¸µà¹ˆà¸šà¸±à¸™à¸—à¸¶à¸à¹ƒà¸™ browser à¸‚à¸­à¸‡à¸«à¸™à¹‰à¸²à¸™à¸µà¹‰?')){{saved={{}};persist();}}}};
 document.getElementById('export').onclick=()=>{{
  const annotations=candidates.map(item=>({{candidate_key:keyOf(item),local_track_id:item.local_track_id,candidate_person_id:item.candidate_person_id,
   similarity:item.similarity,identity_event:item.identity_event,query_frame:item.query_frame,gallery_frame:item.gallery_frame,
@@ -283,3 +289,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

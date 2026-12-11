@@ -135,8 +135,13 @@ def load_tracks(args: argparse.Namespace) -> tuple[list[dict[str, Any]], Path]:
 
 
 def save_crop(capture: cv2.VideoCapture, sample: dict[str, Any], path: Path) -> bool:
-    capture.set(cv2.CAP_PROP_POS_FRAMES, sample["frame"])
-    ok, frame = capture.read()
+    ok, frame = False, None
+    # OpenCV seeking can fail for a few frames at the end of some MP4 files.
+    for offset in range(9):
+        capture.set(cv2.CAP_PROP_POS_FRAMES, max(0, sample["frame"] - offset))
+        ok, frame = capture.read()
+        if ok:
+            break
     if not ok:
         return False
     x1, y1, x2, y2 = sample["box"]
@@ -174,10 +179,10 @@ main{{max-width:1180px;margin:20px auto;padding:0 20px 50px}}.card{{background:v
 .suggestion{{color:var(--amber)}}.progress{{margin-left:auto;color:var(--muted)}}.filter{{display:flex;gap:6px;align-items:center;color:var(--muted)}}.filter input{{width:auto;margin:0}}
 @media(max-width:650px){{.fields{{grid-template-columns:1fr}}img{{height:210px}}}}
 </style></head><body>
-<header><h1>Ground truth · track identities</h1><div class="muted">เทียบภาพแต่ละ local track ตลอดช่วงที่เห็น แล้วใช้ GT ID เดียวกันเมื่อมั่นใจว่าเป็นคนเดียวกัน</div>
-<div class="muted">เวลาประมาณ = frame × {seconds_per_frame:.5f} วินาที · Track ทั้งหมด {len(tracks)}</div>
-<div class="toolbar"><button id="export" class="primary">ดาวน์โหลด track annotations JSON</button><button id="clear">ล้างคำตอบใน browser</button><label class="filter"><input id="pending" type="checkbox"> แสดงเฉพาะ pending</label><span id="progress" class="progress"></span></div>
-<div class="muted">ใช้ชื่อสม่ำเสมอ เช่น P01, P02 สำหรับคนจริงคนละคน · สถานะ unsure ใช้เมื่อระบุไม่ได้ · Suggestions จาก pair review เป็นเพียงคำแนะนำ ต้องตรวจภาพและยืนยัน</div></header>
+<header><h1>Ground truth Â· track identities</h1><div class="muted">à¹€à¸—à¸µà¸¢à¸šà¸ à¸²à¸žà¹à¸•à¹ˆà¸¥à¸° local track à¸•à¸¥à¸­à¸”à¸Šà¹ˆà¸§à¸‡à¸—à¸µà¹ˆà¹€à¸«à¹‡à¸™ à¹à¸¥à¹‰à¸§à¹ƒà¸Šà¹‰ GT ID à¹€à¸”à¸µà¸¢à¸§à¸à¸±à¸™à¹€à¸¡à¸·à¹ˆà¸­à¸¡à¸±à¹ˆà¸™à¹ƒà¸ˆà¸§à¹ˆà¸²à¹€à¸›à¹‡à¸™à¸„à¸™à¹€à¸”à¸µà¸¢à¸§à¸à¸±à¸™</div>
+<div class="muted">à¹€à¸§à¸¥à¸²à¸›à¸£à¸°à¸¡à¸²à¸“ = frame Ã— {seconds_per_frame:.5f} à¸§à¸´à¸™à¸²à¸—à¸µ Â· Track à¸—à¸±à¹‰à¸‡à¸«à¸¡à¸” {len(tracks)}</div>
+<div class="toolbar"><button id="export" class="primary">à¸”à¸²à¸§à¸™à¹Œà¹‚à¸«à¸¥à¸” track annotations JSON</button><button id="clear">à¸¥à¹‰à¸²à¸‡à¸„à¸³à¸•à¸­à¸šà¹ƒà¸™ browser</button><label class="filter"><input id="pending" type="checkbox"> à¹à¸ªà¸”à¸‡à¹€à¸‰à¸žà¸²à¸° pending</label><span id="progress" class="progress"></span></div>
+<div class="muted">à¹ƒà¸Šà¹‰à¸Šà¸·à¹ˆà¸­à¸ªà¸¡à¹ˆà¸³à¹€à¸ªà¸¡à¸­ à¹€à¸Šà¹ˆà¸™ P01, P02 à¸ªà¸³à¸«à¸£à¸±à¸šà¸„à¸™à¸ˆà¸£à¸´à¸‡à¸„à¸™à¸¥à¸°à¸„à¸™ Â· à¸ªà¸–à¸²à¸™à¸° unsure à¹ƒà¸Šà¹‰à¹€à¸¡à¸·à¹ˆà¸­à¸£à¸°à¸šà¸¸à¹„à¸¡à¹ˆà¹„à¸”à¹‰ Â· Suggestions à¸ˆà¸²à¸ pair review à¹€à¸›à¹‡à¸™à¹€à¸žà¸µà¸¢à¸‡à¸„à¸³à¹à¸™à¸°à¸™à¸³ à¸•à¹‰à¸­à¸‡à¸•à¸£à¸§à¸ˆà¸ à¸²à¸žà¹à¸¥à¸°à¸¢à¸·à¸™à¸¢à¸±à¸™</div></header>
 <main id="cards"></main><script type="application/json" id="track-data">{payload}</script><script>
 const tracks=JSON.parse(document.getElementById('track-data').textContent), key=t=>String(t.local_track_id), storeKey='reid-track-review-v1:'+location.pathname;
 let saved={{}};try{{saved=JSON.parse(localStorage.getItem(storeKey)||'{{}}')}}catch{{saved={{}}}}
@@ -187,16 +192,16 @@ function el(tag,cls,text){{const n=document.createElement(tag);if(cls)n.classNam
 function current(t){{return saved[key(t)]||{{ground_truth_person_id:t.suggested_ground_truth_person_id||'',status:'pending',note:''}}}}
 function render(){{root.replaceChildren();let done=0;const onlyPending=document.getElementById('pending').checked;
 for(const t of tracks){{const a=current(t);if(a.status!=='pending')done++;if(onlyPending&&a.status!=='pending')continue;
- const card=el('section','card'),head=el('div','head'),left=el('div');left.append(el('div','title',`Local track ${{t.local_track_id}} · predicted person ID(s): ${{t.predicted_person_ids.join(', ')||'—'}}`));
- left.append(el('div','muted',`frames ${{t.start_frame}}–${{t.end_frame}} · ${{t.start_seconds.toFixed(2)}}–${{t.end_seconds.toFixed(2)}} s · ${{t.detections}} detections · max confidence ${{t.max_confidence.toFixed(2)}}`));head.append(left);
+ const card=el('section','card'),head=el('div','head'),left=el('div');left.append(el('div','title',`Local track ${{t.local_track_id}} Â· predicted person ID(s): ${{t.predicted_person_ids.join(', ')||'â€”'}}`));
+ left.append(el('div','muted',`frames ${{t.start_frame}}â€“${{t.end_frame}} Â· ${{t.start_seconds.toFixed(2)}}â€“${{t.end_seconds.toFixed(2)}} s Â· ${{t.detections}} detections Â· max confidence ${{t.max_confidence.toFixed(2)}}`));head.append(left);
  if(t.suggested_ground_truth_person_id)head.append(el('span','suggestion',`suggestion ${{t.suggested_ground_truth_person_id}}`));card.append(head);
- const samples=el('div','samples');for(const s of t.samples){{const fig=el('figure'),cap=el('figcaption', '',`frame ${{s.frame}} · ${{s.seconds.toFixed(2)}} s · conf ${{s.confidence.toFixed(2)}}`),img=document.createElement('img');img.loading='lazy';img.src=s.image;img.alt=`track ${{t.local_track_id}} frame ${{s.frame}}`;fig.append(cap,img);samples.append(fig)}}card.append(samples);
- const fields=el('div','fields'),idWrap=el('div'),statusWrap=el('div');idWrap.append(el('label','', 'Ground-truth person ID (same person = same label)'));const idInput=document.createElement('input');idInput.placeholder='เช่น P01';idInput.value=a.ground_truth_person_id||'';idInput.autocomplete='off';idInput.onchange=()=>{{saved[key(t)]={{...current(t),ground_truth_person_id:idInput.value.trim()}};persist()}};idWrap.append(idInput);
-statusWrap.append(el('label','','Review status'));const select=document.createElement('select');for(const [v,label] of [['pending','ยังไม่ตรวจ'],['labeled','ระบุ GT ID แล้ว'],['uncertain','ไม่แน่ใจ / ระบุไม่ได้']]){{const option=document.createElement('option');option.value=v;option.textContent=label;select.append(option)}}select.value=a.status;select.onchange=()=>{{const id=idInput.value.trim();if(select.value==='labeled'&&!id){{alert('ใส่ Ground-truth person ID ก่อนเลือกสถานะระบุแล้ว');select.value=current(t).status;return}}saved[key(t)]={{...current(t),ground_truth_person_id:id,status:select.value}};persist()}};statusWrap.append(select);fields.append(idWrap,statusWrap);card.append(fields);
+ const samples=el('div','samples');for(const s of t.samples){{const fig=el('figure'),cap=el('figcaption', '',`frame ${{s.frame}} Â· ${{s.seconds.toFixed(2)}} s Â· conf ${{s.confidence.toFixed(2)}}`),img=document.createElement('img');img.loading='lazy';img.src=s.image;img.alt=`track ${{t.local_track_id}} frame ${{s.frame}}`;fig.append(cap,img);samples.append(fig)}}card.append(samples);
+ const fields=el('div','fields'),idWrap=el('div'),statusWrap=el('div');idWrap.append(el('label','', 'Ground-truth person ID (same person = same label)'));const idInput=document.createElement('input');idInput.placeholder='à¹€à¸Šà¹ˆà¸™ P01';idInput.value=a.ground_truth_person_id||'';idInput.autocomplete='off';idInput.onchange=()=>{{saved[key(t)]={{...current(t),ground_truth_person_id:idInput.value.trim()}};persist()}};idWrap.append(idInput);
+statusWrap.append(el('label','','Review status'));const select=document.createElement('select');for(const [v,label] of [['pending','à¸¢à¸±à¸‡à¹„à¸¡à¹ˆà¸•à¸£à¸§à¸ˆ'],['labeled','à¸£à¸°à¸šà¸¸ GT ID à¹à¸¥à¹‰à¸§'],['uncertain','à¹„à¸¡à¹ˆà¹à¸™à¹ˆà¹ƒà¸ˆ / à¸£à¸°à¸šà¸¸à¹„à¸¡à¹ˆà¹„à¸”à¹‰']]){{const option=document.createElement('option');option.value=v;option.textContent=label;select.append(option)}}select.value=a.status;select.onchange=()=>{{const id=idInput.value.trim();if(select.value==='labeled'&&!id){{alert('à¹ƒà¸ªà¹ˆ Ground-truth person ID à¸à¹ˆà¸­à¸™à¹€à¸¥à¸·à¸­à¸à¸ªà¸–à¸²à¸™à¸°à¸£à¸°à¸šà¸¸à¹à¸¥à¹‰à¸§');select.value=current(t).status;return}}saved[key(t)]={{...current(t),ground_truth_person_id:id,status:select.value}};persist()}};statusWrap.append(select);fields.append(idWrap,statusWrap);card.append(fields);
  if(t.suggestion_source)card.append(el('div','muted',`suggestion based on reviewed pair labels from ${{t.suggestion_source}}; confirm or replace it`));
- const note=document.createElement('input');note.placeholder='หมายเหตุ (optional)';note.value=a.note||'';note.onchange=()=>{{saved[key(t)]={{...current(t),note:note.value}};try{{localStorage.setItem(storeKey,JSON.stringify(saved))}}catch{{}}}};card.append(note);root.append(card)
-}}progress.textContent=`ตรวจแล้ว ${{done}} / ${{tracks.length}}`;if(!root.children.length)root.append(el('div','muted','ไม่มีรายการ'))}}
-document.getElementById('pending').onchange=render;document.getElementById('clear').onclick=()=>{{if(confirm('ล้างคำตอบใน browser ของหน้านี้?')){{saved={{}};persist()}}}};
+ const note=document.createElement('input');note.placeholder='à¸«à¸¡à¸²à¸¢à¹€à¸«à¸•à¸¸ (optional)';note.value=a.note||'';note.onchange=()=>{{saved[key(t)]={{...current(t),note:note.value}};try{{localStorage.setItem(storeKey,JSON.stringify(saved))}}catch{{}}}};card.append(note);root.append(card)
+}}progress.textContent=`à¸•à¸£à¸§à¸ˆà¹à¸¥à¹‰à¸§ ${{done}} / ${{tracks.length}}`;if(!root.children.length)root.append(el('div','muted','à¹„à¸¡à¹ˆà¸¡à¸µà¸£à¸²à¸¢à¸à¸²à¸£'))}}
+document.getElementById('pending').onchange=render;document.getElementById('clear').onclick=()=>{{if(confirm('à¸¥à¹‰à¸²à¸‡à¸„à¸³à¸•à¸­à¸šà¹ƒà¸™ browser à¸‚à¸­à¸‡à¸«à¸™à¹‰à¸²à¸™à¸µà¹‰?')){{saved={{}};persist()}}}};
 document.getElementById('export').onclick=()=>{{const annotations=tracks.map(t=>({{local_track_id:t.local_track_id,predicted_person_ids:t.predicted_person_ids,start_frame:t.start_frame,end_frame:t.end_frame,detections:t.detections,
  ground_truth_person_id:(current(t).ground_truth_person_id||'').trim()||null,review_status:current(t).status,note:current(t).note||'',suggestion:t.suggested_ground_truth_person_id||null}}));
  const blob=new Blob([JSON.stringify({{schema_version:1,annotations}},null,2)],{{type:'application/json'}}),link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='reid_track_annotations.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}};
@@ -268,3 +273,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
